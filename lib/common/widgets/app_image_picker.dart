@@ -1,37 +1,44 @@
 import 'dart:io';
+import 'package:fit_bite_ai/common/app_colors.dart';
+import 'package:fit_bite_ai/common/app_text_style.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 class AppImagePicker extends StatefulWidget {
-  const AppImagePicker({super.key});
+  final ValueChanged<File>? onImageSelected;
+
+  const AppImagePicker({super.key, this.onImageSelected});
 
   @override
   State<AppImagePicker> createState() => _AppImagePickerState();
 }
 
 class _AppImagePickerState extends State<AppImagePicker> {
-  File? _selectedImage;
   final ImagePicker _picker = ImagePicker();
+  bool _isPicking = false;
 
   Future<void> _pickFromGallery() async {
     Navigator.pop(context);
-    final XFile? picked = await _picker.pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 85,
-    );
-    if (picked != null) {
-      setState(() => _selectedImage = File(picked.path));
-    }
+    await _pick(ImageSource.gallery);
   }
 
   Future<void> _pickFromCamera() async {
     Navigator.pop(context);
-    final XFile? picked = await _picker.pickImage(
-      source: ImageSource.camera,
-      imageQuality: 85,
-    );
-    if (picked != null) {
-      setState(() => _selectedImage = File(picked.path));
+    await _pick(ImageSource.camera);
+  }
+
+  Future<void> _pick(ImageSource source) async {
+    setState(() => _isPicking = true);
+    try {
+      final XFile? picked = await _picker.pickImage(
+        source: source,
+        imageQuality: 85,
+      );
+      if (picked != null) {
+        widget.onImageSelected?.call(File(picked.path));
+      }
+    } finally {
+      if (mounted) setState(() => _isPicking = false);
     }
   }
 
@@ -52,7 +59,6 @@ class _AppImagePickerState extends State<AppImagePicker> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Handle
             Container(
               width: 40,
               height: 4,
@@ -70,17 +76,16 @@ class _AppImagePickerState extends State<AppImagePicker> {
               ),
             ),
             const Divider(height: 1),
-            // Gallery option
             ListTile(
               leading: Container(
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEEEDFE),
+                  color: const Color(0xFFF7F7F5),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(Icons.photo_library_rounded,
-                    color: Color(0xFF6C63FF)),
+                child: Icon(Icons.photo_library_rounded,
+                    color: Colors.grey.shade700),
               ),
               title: const Text('Choose from gallery',
                   style: TextStyle(fontWeight: FontWeight.w500)),
@@ -89,17 +94,16 @@ class _AppImagePickerState extends State<AppImagePicker> {
               trailing: const Icon(Icons.chevron_right, color: Colors.grey),
               onTap: _pickFromGallery,
             ),
-            // Camera option
             ListTile(
               leading: Container(
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE1F5EE),
+                  color: const Color(0xFFF7F7F5),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(Icons.camera_alt_rounded,
-                    color: Color(0xFF1D9E75)),
+                child: Icon(Icons.camera_alt_rounded,
+                    color: Colors.grey.shade700),
               ),
               title: const Text('Take a photo',
                   style: TextStyle(fontWeight: FontWeight.w500)),
@@ -122,52 +126,39 @@ class _AppImagePickerState extends State<AppImagePicker> {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: _showBottomSheet,
-      child: Container(
-        width: 160,
-        height: 160,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: _selectedImage == null
-              ? Border.all(
-            color: const Color(0xFF6C63FF),
-            width: 2,
-            style: BorderStyle.solid, // use dashed package for dashed
-          )
-              : null,
+    return SizedBox(
+      width: double.infinity,
+      height: 52,
+      child: ElevatedButton(
+        onPressed: _isPicking ? null : _showBottomSheet,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.white,
+          foregroundColor: AppColors.textBlack,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          elevation: 0,
         ),
-        clipBehavior: Clip.antiAlias,
-        child: _selectedImage != null
-            ? Stack(
-          fit: StackFit.expand,
-          children: [
-            Image.file(_selectedImage!, fit: BoxFit.cover),
-            Positioned(
-              bottom: 8,
-              right: 8,
-              child: Container(
-                width: 28,
-                height: 28,
-                decoration: const BoxDecoration(
-                  color: Color(0xFF6C63FF),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.edit, color: Colors.white, size: 14),
+        child: _isPicking
+            ? const SizedBox(
+          width: 20,
+          height: 20,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            valueColor: AlwaysStoppedAnimation(Colors.white),
+          ),
+        )
+            : Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children:  [
+            Icon(Icons.camera_alt_rounded, size: 20),
+            SizedBox(width: 8),
+            Text(
+              'Scan A Meal',
+              style: AppTextStyles.labelLarge.copyWith(
+                color: AppColors.textBlack,fontSize: 19
               ),
             ),
-          ],
-        )
-            : Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: const [
-            Icon(Icons.camera_alt_rounded,
-                size: 40, color: Color(0xFF6C63FF)),
-            SizedBox(height: 8),
-            Text('Tap to add photo',
-                style:
-                TextStyle(fontSize: 11, color: Colors.grey)),
           ],
         ),
       ),
